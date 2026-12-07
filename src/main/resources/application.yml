@@ -30,3 +30,6 @@ app:
   demo-data:
     # Crea el parqueadero y el usuario demo (admin@spparqueaderos.com). En produccion: DEMO_DATA_ENABLED=false.
     enabled: ${DEMO_DATA_ENABLED:true}
+  # Super administradores de la plataforma (correos separados por coma): ven el panel de recargas y saldo de los parqueaderos.
+  # Sin valor por defecto: si quedara un correo fijo, alguien podria registrarse con el y volverse super administrador.
+  platform-admin-emails: ${PLATFORM_ADMIN_EMAILS:}

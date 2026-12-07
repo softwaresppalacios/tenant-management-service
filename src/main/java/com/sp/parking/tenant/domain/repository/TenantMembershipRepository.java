@@ -22,4 +22,7 @@ public interface TenantMembershipRepository extends JpaRepository<TenantMembersh
 
   @Query("select count(m) from TenantMembership m where m.user.id = :userId")
   long countByUserId(Long userId);
+  /** Todas las membresias con su usuario y parqueadero (panel del super administrador). */
+  @Query("select m from TenantMembership m join fetch m.user join fetch m.tenant")
+  List<TenantMembership> findAllWithUserAndTenant();
 }

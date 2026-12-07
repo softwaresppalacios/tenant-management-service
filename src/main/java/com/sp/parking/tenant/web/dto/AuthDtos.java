@@ -32,7 +32,8 @@ public final class AuthDtos {
     String newPassword
   ) {}
 
-  public record UserResponse(UUID uuid, String fullName, String email, boolean mustChangePassword) {}
+  /** platformAdmin: super administrador de SP Parqueaderos (planes, recargas y suscripciones de todos los parqueaderos). */
+  public record UserResponse(UUID uuid, String fullName, String email, boolean mustChangePassword, boolean platformAdmin) {}
   public record TenantAccess(UUID uuid, String name, String role, String status, String planName, int branchLimit, int branchCount) {}
   public record AuthResponse(String token, Instant expiresAt, UserResponse user, List<TenantAccess> tenants) {}
   public record MeResponse(UserResponse user, List<TenantAccess> tenants) {}

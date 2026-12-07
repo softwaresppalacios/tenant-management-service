@@ -38,6 +38,13 @@ public class AuthService {
   private final TenantService tenantService;
   private final PasswordEncoder passwordEncoder;
 
+  /**
+   * Correos de los super administradores de la plataforma (separados por coma). Se configuran en el servidor
+   * (PLATFORM_ADMIN_EMAILS) y no desde la web, para que nadie pueda darse ese rol a si mismo.
+   */
+  @Value("${app.platform-admin-emails:}")
+  private String platformAdminEmails;
+
   @Value("${auth.session-hours:12}")
   private long sessionHours;
 
@@ -103,6 +110,14 @@ public class AuthService {
   @Transactional(readOnly = true)
   public UserAccount requireUser(String token) {
     return requireSession(token).getUser();
+  }
+
+  /** Usuario del token que ademas es super administrador de la plataforma. Lanza 401 sin sesion y 403 si no lo es. */
+  @Transactional(readOnly = true)
+  public UserAccount requirePlatformAdmin(String token) {
+    UserAccount user = requireUser(token);
+    if (!isPlatformAdmin(user.getEmail())) throw new ResponseStatusException(FORBIDDEN, "Solo el super administrador de la plataforma puede hacer esto");
+    return user;
   }
 
   /** Verifica que el usuario del token pertenezca al parqueadero. Lanza 401 sin sesion y 403 sin acceso. */
@@ -177,7 +192,16 @@ public class AuthService {
   }
 
   private UserResponse toUser(UserAccount user) {
-    return new UserResponse(user.getUuid(), user.getFullName(), user.getEmail(), user.isMustChangePassword());
+    return new UserResponse(user.getUuid(), user.getFullName(), user.getEmail(), user.isMustChangePassword(), isPlatformAdmin(user.getEmail()));
+  }
+
+  boolean isPlatformAdmin(String email) {
+    String normalized = normalizeEmail(email);
+    if (normalized.isEmpty() || platformAdminEmails == null) return false;
+    for (String admin : platformAdminEmails.split(",")) {
+      if (normalizeEmail(admin).equals(normalized)) return true;
+    }
+    return false;
   }
 
   static String normalizeEmail(String email) {
