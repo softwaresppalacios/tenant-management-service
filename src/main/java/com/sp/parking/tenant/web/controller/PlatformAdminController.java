@@ -3,6 +3,7 @@ package com.sp.parking.tenant.web.controller;
 import com.sp.parking.tenant.application.service.AuthService;
 import com.sp.parking.tenant.domain.model.MembershipRole;
 import com.sp.parking.tenant.domain.model.TenantMembership;
+import com.sp.parking.tenant.domain.model.TenantStatus;
 import com.sp.parking.tenant.domain.repository.TenantMembershipRepository;
 import com.sp.parking.tenant.domain.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,8 @@ public class PlatformAdminController {
     Map<Long, List<TenantMembership>> byTenant = membershipRepository.findAllWithUserAndTenant().stream()
       .collect(Collectors.groupingBy(membership -> membership.getTenant().getId()));
     return tenantRepository.findAll().stream()
+      // Los eliminados ya no se administran (sus registros quedan en la base de datos).
+      .filter(tenant -> tenant.getStatus() != TenantStatus.DELETED)
       .sorted(Comparator.comparing(tenant -> tenant.getCreatedAt() == null ? Instant.EPOCH : tenant.getCreatedAt(), Comparator.reverseOrder()))
       .map(tenant -> {
         List<TenantMembership> members = byTenant.getOrDefault(tenant.getId(), List.of());

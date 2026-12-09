@@ -25,6 +25,11 @@ public class Branch {
   private Integer helmetLockerCapacity;
   private Boolean manageResources;
   private boolean active;
+  /**
+   * true mientras el propietario no haya guardado la configuracion de una sede recien creada: la web lo lleva
+   * primero a Configuracion. Null en las sedes que ya existian antes de este dato (se consideran configuradas).
+   */
+  private Boolean setupPending;
 
   @ElementCollection(fetch = FetchType.EAGER)
   @CollectionTable(name = "branch_schedule", joinColumns = @JoinColumn(name = "branch_id"))

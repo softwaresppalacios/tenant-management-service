@@ -30,6 +30,8 @@ public final class TenantDtos {
     @Valid List<ScheduleRequest> schedules
   ) {}
   public record ScheduleResponse(DayOfWeek dayOfWeek, LocalTime openTime, LocalTime closeTime, boolean closed) {}
+  /** Confirmacion para eliminar un parqueadero: su nombre, escrito por el usuario. */
+  public record DeleteTenantRequest(@jakarta.validation.constraints.NotBlank(message = "Escribe el nombre del parqueadero para confirmar") String confirmName) {}
   public record BranchResponse(
     Long id,
     UUID uuid,
@@ -43,7 +45,9 @@ public final class TenantDtos {
     int helmetLockerCapacity,
     boolean manageResources,
     boolean active,
-    List<ScheduleResponse> schedules
+    List<ScheduleResponse> schedules,
+    /** Sede nueva sin configuracion guardada: la web abre Configuracion al entrar. */
+    boolean setupPending
   ) {}
   public record TenantResponse(Long id, UUID uuid, String name, String status, String planName, int branchLimit, List<BranchResponse> branches) {}
 }

@@ -19,6 +19,9 @@ public class Tenant {
   @ManyToOne(optional = false)
   private SubscriptionPlan plan;
   private Instant createdAt;
+  /** Cuando se elimino y quien lo hizo (correo); null si esta activo. */
+  private Instant deletedAt;
+  private String deletedBy;
   @OneToMany(mappedBy = "tenant", cascade = CascadeType.ALL, orphanRemoval = true)
   @Builder.Default
   private List<Branch> branches = new ArrayList<>();

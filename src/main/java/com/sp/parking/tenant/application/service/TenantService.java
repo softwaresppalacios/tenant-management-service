@@ -26,6 +26,7 @@ public class TenantService {
   @Transactional(readOnly = true)
   public List<TenantResponse> findForUser(UserAccount user) {
     return membershipRepository.findByUserIdWithTenant(user.getId()).stream()
+      .filter(membership -> membership.getTenant().getStatus() != TenantStatus.DELETED)
       .map(membership -> mapper.toResponse(membership.getTenant()))
       .toList();
   }
@@ -33,6 +34,34 @@ public class TenantService {
   @Transactional
   public TenantResponse create(CreateTenantRequest request) {
     return mapper.toResponse(createTenant(request.name(), request.branchAddress()));
+  }
+
+  /**
+   * Elimina el parqueadero: deja de aparecer y nadie puede volver a entrar (web, app y servicios). No se borran
+   * sus tickets, cobros ni movimientos: son registros contables. Exige escribir el nombre como confirmacion.
+   */
+  @Transactional
+  public Tenant deleteTenant(UUID tenantUuid, String confirmName, String deletedBy) {
+    Tenant tenant = tenantRepository.findByUuid(tenantUuid)
+      .filter(item -> item.getStatus() != TenantStatus.DELETED)
+      .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "El parqueadero no existe o ya fue eliminado"));
+    if (!sameName(tenant.getName(), confirmName)) {
+      throw new ResponseStatusException(BAD_REQUEST, "El nombre escrito no coincide con el del parqueadero");
+    }
+    tenant.setStatus(TenantStatus.DELETED);
+    tenant.setDeletedAt(java.time.Instant.now());
+    tenant.setDeletedBy(deletedBy);
+    return tenant;
+  }
+
+  /** Mismo nombre sin importar mayusculas ni espacios de mas: "Parqueadero  Obrero " = "parqueadero obrero". */
+  public static boolean sameName(String expected, String typed) {
+    if (typed == null) return false;
+    return normalizeName(expected).equals(normalizeName(typed));
+  }
+
+  private static String normalizeName(String value) {
+    return value == null ? "" : value.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
   }
 
   /** Crea el parqueadero con su sede principal y horario por defecto. */
@@ -44,6 +73,7 @@ public class TenantService {
       .name(name.trim())
       .address(branchAddress == null || branchAddress.isBlank() ? null : branchAddress.trim())
       .tenant(tenant)
+      .setupPending(true)
       .build();
     branch.ensureWeekSchedule();
     tenant.getBranches().add(branch);
@@ -71,6 +101,8 @@ public class TenantService {
     branch.setKeyRackCapacity(zeroIfNull(request.keyRackCapacity()));
     branch.setHelmetLockerCapacity(zeroIfNull(request.helmetLockerCapacity()));
     branch.setManageResources(request.manageResources() == null ? Boolean.TRUE : request.manageResources());
+    // Primera configuracion guardada: ya no se redirige a Configuracion al entrar.
+    branch.setSetupPending(false);
     branch.getSchedules().clear();
     if (request.schedules() != null) {
       request.schedules().forEach(schedule -> branch.getSchedules().add(

@@ -125,6 +125,7 @@ public class AuthService {
   public MembershipRole requireMembership(String token, UUID tenantUuid) {
     UserAccount user = requireUser(token);
     return membershipRepository.findByUserIdAndTenantUuid(user.getId(), tenantUuid)
+      .filter(membership -> !isDeleted(membership.getTenant()))
       .map(TenantMembership::getRole)
       .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "No tienes acceso a este parqueadero"));
   }
@@ -137,6 +138,26 @@ public class AuthService {
       throw new ResponseStatusException(FORBIDDEN, "Tu rol no permite realizar esta acción");
     }
     return role;
+  }
+
+  /**
+   * Eliminar un parqueadero: su propietario o un super administrador de la plataforma.
+   * Devuelve el usuario que lo hace (para la auditoria).
+   */
+  @Transactional(readOnly = true)
+  public UserAccount requireOwnerOrPlatformAdmin(String token, UUID tenantUuid) {
+    UserAccount user = requireUser(token);
+    if (isPlatformAdmin(user.getEmail())) return user;
+    requireRole(token, tenantUuid, MembershipRole.OWNER);
+    return user;
+  }
+
+  public boolean isPlatformAdminUser(UserAccount user) {
+    return isPlatformAdmin(user.getEmail());
+  }
+
+  static boolean isDeleted(Tenant tenant) {
+    return tenant != null && tenant.getStatus() == TenantStatus.DELETED;
   }
 
   @Transactional
@@ -175,7 +196,9 @@ public class AuthService {
   }
 
   private List<TenantAccess> tenantsOf(UserAccount user) {
+    // Los parqueaderos eliminados no aparecen: asi ningun servicio vuelve a aceptar su X-Tenant-Id.
     return membershipRepository.findByUserIdWithTenant(user.getId()).stream()
+      .filter(membership -> !isDeleted(membership.getTenant()))
       .map(membership -> {
         Tenant tenant = membership.getTenant();
         return new TenantAccess(

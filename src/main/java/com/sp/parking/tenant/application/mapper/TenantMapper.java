@@ -44,7 +44,8 @@ public class TenantMapper {
           schedule.getCloseTime(),
           schedule.isClosed()
         ))
-        .toList()
+        .toList(),
+      Boolean.TRUE.equals(branch.getSetupPending())
     );
   }
 }

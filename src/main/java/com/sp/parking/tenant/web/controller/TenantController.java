@@ -44,6 +44,23 @@ public class TenantController {
     return mapper.toResponse(tenant);
   }
 
+  /**
+   * Elimina el parqueadero (propietario o super administrador). El cuerpo trae el nombre escrito por el usuario
+   * como confirmacion; si no coincide no se elimina.
+   */
+  @PostMapping("/{tenantUuid}/delete")
+  public void delete(
+    @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+    @PathVariable("tenantUuid") UUID tenantUuid,
+    @Valid @RequestBody DeleteTenantRequest request
+  ) {
+    UserAccount user = authService.requireOwnerOrPlatformAdmin(AuthController.bearerToken(authorization), tenantUuid);
+    Tenant deleted = tenantService.deleteTenant(tenantUuid, request.confirmName(), user.getEmail());
+    // Se registra con la sesion de quien lo elimino; despues de esto el parqueadero ya no acepta mas registros.
+    auditClient.record(tenantUuid, authorization, "TENANT_DELETE", "TENANT", deleted.getName(),
+      "Parqueadero eliminado por " + user.getFullName() + (authService.isPlatformAdminUser(user) ? " (super administrador)" : " (propietario)"));
+  }
+
   @GetMapping("/{tenantUuid}/branches/{branchUuid}/configuration")
   public BranchResponse branchConfiguration(
     @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
