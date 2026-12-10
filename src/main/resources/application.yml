@@ -20,6 +20,14 @@ spring:
 auth:
   # Horas que dura una sesion antes de pedir login de nuevo.
   session-hours: ${AUTH_SESSION_HOURS:12}
+  # Minutos que sirve el enlace de "Olvidaste tu contraseña".
+  password-reset-minutes: ${PASSWORD_RESET_MINUTES:30}
+
+# Correos (recuperar contraseña) con Resend. La API key va solo en variables de entorno / .env, nunca en git.
+resend:
+  api-key: ${RESEND_API_KEY:}
+  # Dominio verificado en Resend (sp-parqueaderos.com). Se puede sobreescribir con RESEND_FROM.
+  from: ${RESEND_FROM:SP Parqueaderos <no-reply@sp-parqueaderos.com>}
 
 services:
   audit:
@@ -33,3 +41,7 @@ app:
   # Super administradores de la plataforma (correos separados por coma): ven el panel de recargas y saldo de los parqueaderos.
   # Sin valor por defecto: si quedara un correo fijo, alguien podria registrarse con el y volverse super administrador.
   platform-admin-emails: ${PLATFORM_ADMIN_EMAILS:}
+  # Direccion publica de la web: se usa en los enlaces de los correos.
+  web-url: ${APP_WEB_URL:http://localhost:4200}
+  # "Iniciar sesion con Google": ID de cliente OAuth (Google Cloud Console). No es secreto: tambien va en la web.
+  google-client-id: ${GOOGLE_CLIENT_ID:1036580604600-dvmps8vg7n4kth7csgmmhshhct62fn5n.apps.googleusercontent.com}

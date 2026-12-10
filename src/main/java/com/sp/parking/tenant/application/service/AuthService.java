@@ -2,6 +2,8 @@ package com.sp.parking.tenant.application.service;
 
 import com.sp.parking.tenant.domain.model.*;
 import com.sp.parking.tenant.domain.repository.*;
+import com.sp.parking.tenant.infraestructure.client.GoogleTokenVerifier;
+import com.sp.parking.tenant.infraestructure.client.GoogleTokenVerifier.GoogleProfile;
 import com.sp.parking.tenant.web.dto.AuthDtos.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +26,7 @@ import java.util.UUID;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 @Service
@@ -37,6 +40,7 @@ public class AuthService {
   private final UserSessionRepository sessionRepository;
   private final TenantService tenantService;
   private final PasswordEncoder passwordEncoder;
+  private final GoogleTokenVerifier googleVerifier;
 
   /**
    * Correos de los super administradores de la plataforma (separados por coma). Se configuran en el servidor
@@ -70,6 +74,43 @@ public class AuthService {
     UserAccount user = userRepository.findByEmail(normalizeEmail(request.email()))
       .filter(account -> passwordEncoder.matches(request.password(), account.getPasswordHash()))
       .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, INVALID_CREDENTIALS));
+    if (!user.isActive()) {
+      throw new ResponseStatusException(FORBIDDEN, "Tu cuenta está desactivada");
+    }
+    user.setLastLoginAt(Instant.now());
+    return openSession(user);
+  }
+
+  /** Google ya verifico el correo: si hay una cuenta con ese correo se entra sin contraseña. */
+  @Transactional
+  public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
+    GoogleProfile profile = googleVerifier.verify(request.credential());
+    UserAccount user = userRepository.findByEmail(normalizeEmail(profile.email()))
+      .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Aún no tienes cuenta con ese correo de Google; completa los datos de tu parqueadero"));
+    return enter(user);
+  }
+
+  /** Crea la cuenta y el parqueadero con el correo de Google (sin contraseña propia: se entra siempre con Google). */
+  @Transactional
+  public AuthResponse registerWithGoogle(GoogleRegisterRequest request) {
+    GoogleProfile profile = googleVerifier.verify(request.credential());
+    String email = normalizeEmail(profile.email());
+    Optional<UserAccount> existing = userRepository.findByEmail(email);
+    if (existing.isPresent()) return enter(existing.get());
+    UserAccount user = userRepository.save(UserAccount.builder()
+      .fullName(request.fullName().trim())
+      .email(email)
+      // Clave aleatoria que nadie conoce: la cuenta solo entra con Google.
+      .passwordHash(passwordEncoder.encode(newToken()))
+      .active(true)
+      .lastLoginAt(Instant.now())
+      .build());
+    Tenant tenant = tenantService.createTenant(request.parkingName(), request.branchAddress());
+    grantAccess(user, tenant, MembershipRole.OWNER);
+    return openSession(user);
+  }
+
+  private AuthResponse enter(UserAccount user) {
     if (!user.isActive()) {
       throw new ResponseStatusException(FORBIDDEN, "Tu cuenta está desactivada");
     }
